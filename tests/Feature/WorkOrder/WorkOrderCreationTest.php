@@ -8,11 +8,13 @@ use App\Events\WorkOrderSubmitted;
 use App\Models\Property;
 use App\Models\Tenant;
 use App\Models\Unit;
+use App\Models\User;
 use App\Models\WorkOrder;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function () {
     Event::fake();
+    $this->user = User::factory()->admin()->create();
 });
 
 it('creates a work order via api', function () {
@@ -20,7 +22,7 @@ it('creates a work order via api', function () {
     $unit = Unit::factory()->create(['property_id' => $property->id]);
     $tenant = Tenant::factory()->create(['property_id' => $property->id, 'unit_id' => $unit->id]);
 
-    $response = $this->postJson('/api/work-orders', [
+    $response = $this->actingAs($this->user)->postJson('/api/work-orders', [
         'property_id' => $property->id,
         'unit_id' => $unit->id,
         'tenant_id' => $tenant->id,
@@ -41,14 +43,14 @@ it('creates a work order via api', function () {
 });
 
 it('validates required fields', function () {
-    $response = $this->postJson('/api/work-orders', []);
+    $response = $this->actingAs($this->user)->postJson('/api/work-orders', []);
 
     $response->assertStatus(422);
     $response->assertJsonValidationErrors(['property_id', 'unit_id', 'tenant_id', 'title', 'description']);
 });
 
 it('validates property exists', function () {
-    $response = $this->postJson('/api/work-orders', [
+    $response = $this->actingAs($this->user)->postJson('/api/work-orders', [
         'property_id' => 99999,
         'unit_id' => 1,
         'tenant_id' => 1,
@@ -65,7 +67,7 @@ it('sets default values on creation', function () {
     $unit = Unit::factory()->create(['property_id' => $property->id]);
     $tenant = Tenant::factory()->create(['property_id' => $property->id, 'unit_id' => $unit->id]);
 
-    $this->postJson('/api/work-orders', [
+    $this->actingAs($this->user)->postJson('/api/work-orders', [
         'property_id' => $property->id,
         'unit_id' => $unit->id,
         'tenant_id' => $tenant->id,
@@ -85,7 +87,7 @@ it('creates a work order event on creation', function () {
     $unit = Unit::factory()->create(['property_id' => $property->id]);
     $tenant = Tenant::factory()->create(['property_id' => $property->id, 'unit_id' => $unit->id]);
 
-    $this->postJson('/api/work-orders', [
+    $this->actingAs($this->user)->postJson('/api/work-orders', [
         'property_id' => $property->id,
         'unit_id' => $unit->id,
         'tenant_id' => $tenant->id,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\VendorAssignmentStatus;
 use App\Enums\WorkOrderStatus;
 use App\Events\TenantRepliedToWorkOrder;
+use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorAssignment;
 use App\Models\WorkOrder;
@@ -17,9 +18,10 @@ beforeEach(function () {
 });
 
 it('shows a work order', function () {
+    $user = User::factory()->admin()->create();
     $workOrder = WorkOrder::factory()->create();
 
-    $response = $this->getJson("/api/work-orders/{$workOrder->id}");
+    $response = $this->actingAs($user)->getJson("/api/work-orders/{$workOrder->id}");
 
     $response->assertOk();
     $response->assertJsonPath('data.id', $workOrder->id);
@@ -27,11 +29,12 @@ it('shows a work order', function () {
 });
 
 it('accepts tenant reply', function () {
+    $user = User::factory()->tenant()->create();
     $workOrder = WorkOrder::factory()->create([
         'status' => WorkOrderStatus::AwaitingTenant,
     ]);
 
-    $response = $this->postJson("/api/work-orders/{$workOrder->id}/tenant-reply", [
+    $response = $this->actingAs($user)->postJson("/api/work-orders/{$workOrder->id}/tenant-reply", [
         'message' => 'The leak is under the kitchen sink, left side.',
     ]);
 
@@ -45,11 +48,12 @@ it('accepts tenant reply', function () {
 });
 
 it('rejects tenant reply on closed work order', function () {
+    $user = User::factory()->tenant()->create();
     $workOrder = WorkOrder::factory()->create([
         'status' => WorkOrderStatus::Closed,
     ]);
 
-    $response = $this->postJson("/api/work-orders/{$workOrder->id}/tenant-reply", [
+    $response = $this->actingAs($user)->postJson("/api/work-orders/{$workOrder->id}/tenant-reply", [
         'message' => 'Hello?',
     ]);
 
@@ -57,6 +61,7 @@ it('rejects tenant reply on closed work order', function () {
 });
 
 it('processes vendor update', function () {
+    $user = User::factory()->vendor()->create();
     $workOrder = WorkOrder::factory()->create([
         'status' => WorkOrderStatus::Dispatching,
     ]);
@@ -69,7 +74,7 @@ it('processes vendor update', function () {
         'assigned_at' => now(),
     ]);
 
-    $response = $this->postJson("/api/work-orders/{$workOrder->id}/vendor-update", [
+    $response = $this->actingAs($user)->postJson("/api/work-orders/{$workOrder->id}/vendor-update", [
         'vendor_id' => $vendor->id,
         'status' => 'accepted',
     ]);
@@ -82,11 +87,12 @@ it('processes vendor update', function () {
 });
 
 it('completes a work order', function () {
+    $user = User::factory()->admin()->create();
     $workOrder = WorkOrder::factory()->create([
         'status' => WorkOrderStatus::InProgress,
     ]);
 
-    $response = $this->postJson("/api/work-orders/{$workOrder->id}/complete", [
+    $response = $this->actingAs($user)->postJson("/api/work-orders/{$workOrder->id}/complete", [
         'completion_notes' => 'Faucet replaced successfully.',
         'cost_cents' => 15000,
     ]);
@@ -98,22 +104,24 @@ it('completes a work order', function () {
 });
 
 it('queues agent re-run', function () {
+    $user = User::factory()->admin()->create();
     $workOrder = WorkOrder::factory()->create([
         'status' => WorkOrderStatus::Triaged,
     ]);
 
-    $response = $this->postJson("/api/work-orders/{$workOrder->id}/re-run-agent");
+    $response = $this->actingAs($user)->postJson("/api/work-orders/{$workOrder->id}/re-run-agent");
 
     $response->assertOk();
     $response->assertJsonPath('message', 'Agent re-run queued.');
 });
 
 it('rejects re-run on closed work order', function () {
+    $user = User::factory()->admin()->create();
     $workOrder = WorkOrder::factory()->create([
         'status' => WorkOrderStatus::Closed,
     ]);
 
-    $response = $this->postJson("/api/work-orders/{$workOrder->id}/re-run-agent");
+    $response = $this->actingAs($user)->postJson("/api/work-orders/{$workOrder->id}/re-run-agent");
 
     $response->assertStatus(422);
 });
