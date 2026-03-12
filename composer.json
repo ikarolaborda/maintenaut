@@ -13,6 +13,7 @@
         "ikarolaborda/azure-openai-sdk-php": "^0.1.0",
         "laravel/ai": "^0.2.8",
         "laravel/framework": "^12.0",
+        "laravel/sanctum": "^4.3",
         "laravel/tinker": "^2.10.1"
     },
     "require-dev": {
