@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\WorkOrderStatus;
 use App\Models\User;
+use App\Models\WorkOrder;
 
 it('allows admin to access admin routes', function () {
     $user = User::factory()->admin()->create();
@@ -44,8 +46,8 @@ it('denies unauthenticated access to protected routes', function () {
 
 it('allows tenant to submit tenant reply', function () {
     $user = User::factory()->tenant()->create();
-    $workOrder = \App\Models\WorkOrder::factory()->create([
-        'status' => \App\Enums\WorkOrderStatus::AwaitingTenant,
+    $workOrder = WorkOrder::factory()->create([
+        'status' => WorkOrderStatus::AwaitingTenant,
     ]);
 
     $response = $this->actingAs($user)->postJson("/api/work-orders/{$workOrder->id}/tenant-reply", [
@@ -57,8 +59,8 @@ it('allows tenant to submit tenant reply', function () {
 
 it('denies vendor from submitting tenant reply', function () {
     $user = User::factory()->vendor()->create();
-    $workOrder = \App\Models\WorkOrder::factory()->create([
-        'status' => \App\Enums\WorkOrderStatus::AwaitingTenant,
+    $workOrder = WorkOrder::factory()->create([
+        'status' => WorkOrderStatus::AwaitingTenant,
     ]);
 
     $response = $this->actingAs($user)->postJson("/api/work-orders/{$workOrder->id}/tenant-reply", [
