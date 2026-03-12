@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\WorkOrderStatus;
 use App\Models\User;
 use App\Models\WorkOrder;
+use Illuminate\Support\Facades\Event;
 
 it('allows admin to access admin routes', function () {
     $user = User::factory()->admin()->create();
@@ -45,6 +46,8 @@ it('denies unauthenticated access to protected routes', function () {
 });
 
 it('allows tenant to submit tenant reply', function () {
+    Event::fake();
+
     $user = User::factory()->tenant()->create();
     $workOrder = WorkOrder::factory()->create([
         'status' => WorkOrderStatus::AwaitingTenant,
@@ -58,6 +61,8 @@ it('allows tenant to submit tenant reply', function () {
 });
 
 it('denies vendor from submitting tenant reply', function () {
+    Event::fake();
+
     $user = User::factory()->vendor()->create();
     $workOrder = WorkOrder::factory()->create([
         'status' => WorkOrderStatus::AwaitingTenant,
