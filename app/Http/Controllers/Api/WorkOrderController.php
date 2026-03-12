@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\DTOs\WorkOrderIntakeDTO;
+use App\Enums\Urgency;
 use App\Enums\VendorAssignmentStatus;
 use App\Enums\WorkOrderStatus;
 use App\Events\TenantRepliedToWorkOrder;
@@ -21,9 +22,39 @@ use App\Services\WorkOrder\CompletionService;
 use App\Services\WorkOrder\EventLogService;
 use App\Services\WorkOrder\WorkOrderStateService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class WorkOrderController extends Controller
 {
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $query = WorkOrder::query()
+            ->with(['property', 'unit', 'tenant']);
+
+        if ($request->has('status')) {
+            $status = WorkOrderStatus::tryFrom($request->input('status'));
+            if ($status) {
+                $query->where('status', $status);
+            }
+        }
+
+        if ($request->has('property_id')) {
+            $query->where('property_id', $request->input('property_id'));
+        }
+
+        if ($request->has('urgency')) {
+            $urgency = Urgency::tryFrom($request->input('urgency'));
+            if ($urgency) {
+                $query->where('urgency', $urgency);
+            }
+        }
+
+        return WorkOrderResource::collection(
+            $query->latest()->paginate(15),
+        );
+    }
+
     public function store(
         StoreWorkOrderRequest $request,
         IntakeService $intakeService,
