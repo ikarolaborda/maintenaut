@@ -1,0 +1,146 @@
+services:
+  # ==========================================================================
+  # Nginx — reverse proxy serving static files and forwarding PHP to app
+  # ==========================================================================
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./public:/var/www/public:ro
+      - ./storage/app/public:/var/www/storage/app/public:ro
+    networks:
+      - maintenaut
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/nginx-health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ==========================================================================
+  # App — PHP-FPM serving the Laravel application
+  # ==========================================================================
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: development
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - .:/var/www
+    networks:
+      - maintenaut
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "SCRIPT_NAME=/ping SCRIPT_FILENAME=/ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ==========================================================================
+  # Queue Worker — processes async jobs (triage, embeddings, etc.)
+  # ==========================================================================
+  queue:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: development
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    restart: unless-stopped
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--timeout=90", "--max-jobs=1000", "--max-time=3600"]
+    env_file:
+      - .env
+    volumes:
+      - .:/var/www
+    networks:
+      - maintenaut
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # ==========================================================================
+  # Scheduler — runs Laravel's task scheduler every minute
+  # ==========================================================================
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: development
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    restart: unless-stopped
+    command: ["sh", "-c", "while true; do php /var/www/artisan schedule:run --no-interaction; sleep 60; done"]
+    env_file:
+      - .env
+    volumes:
+      - .:/var/www
+    networks:
+      - maintenaut
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # ==========================================================================
+  # PostgreSQL — primary database
+  # ==========================================================================
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-maintenaut}
+      POSTGRES_USER: ${DB_USERNAME:-maintenaut}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - maintenaut
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-maintenaut}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ==========================================================================
+  # Redis — queue broker, cache, and session store
+  # ==========================================================================
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis-data:/data
+    networks:
+      - maintenaut
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+networks:
+  maintenaut:
+    driver: bridge
+
+volumes:
+  postgres-data:
+    driver: local
+  redis-data:
+    driver: local
