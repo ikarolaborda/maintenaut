@@ -59,7 +59,17 @@ class WorkOrderController extends Controller
         StoreWorkOrderRequest $request,
         IntakeService $intakeService,
     ): JsonResponse {
-        $dto = WorkOrderIntakeDTO::fromRequest($request->validated());
+        $validated = $request->validated();
+
+        // Auto-resolve tenant info for authenticated tenant users
+        if ($request->user()?->isTenant() && $request->user()->tenant) {
+            $tenant = $request->user()->tenant;
+            $validated['tenant_id'] ??= $tenant->id;
+            $validated['unit_id'] ??= $tenant->unit_id;
+            $validated['property_id'] ??= $tenant->unit?->property_id;
+        }
+
+        $dto = WorkOrderIntakeDTO::fromRequest($validated);
         $workOrder = $intakeService->createWorkOrder($dto);
 
         return (new WorkOrderResource($workOrder->load(['property', 'unit', 'tenant'])))

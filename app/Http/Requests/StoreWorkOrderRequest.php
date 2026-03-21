@@ -38,19 +38,21 @@ class StoreWorkOrderRequest extends FormRequest
      */
     public function rules(): array
     {
+        $isTenant = $this->user()?->isTenant();
+
         return [
             self::FIELD_PROPERTY_ID => [
-                'required',
+                $isTenant ? 'sometimes' : 'required',
                 'integer',
                 'exists:properties,id',
             ],
             self::FIELD_UNIT_ID => [
-                'required',
+                $isTenant ? 'sometimes' : 'required',
                 'integer',
                 'exists:units,id',
             ],
             self::FIELD_TENANT_ID => [
-                'required',
+                $isTenant ? 'sometimes' : 'required',
                 'integer',
                 'exists:tenants,id',
             ],
