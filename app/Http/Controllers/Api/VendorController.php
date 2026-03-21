@@ -14,6 +14,7 @@ class VendorController extends Controller
     public function index(): AnonymousResourceCollection
     {
         $vendors = Vendor::query()
+            ->with('trades')
             ->where('is_active', true)
             ->latest()
             ->paginate(15);
