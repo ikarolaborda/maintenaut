@@ -47,8 +47,6 @@ return [
     | The Azure OpenAI API version to use. Check the Azure documentation
     | for available versions. Stable versions are recommended for production.
     |
-    | @see \IkaroLaborda\AzureOpenAI\Enums\AzureApiVersion
-    |
     */
 
     'api_version' => env('AZURE_OPENAI_API_VERSION', '2024-10-21'),

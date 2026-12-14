@@ -39,7 +39,7 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * AI_PROVIDER env var takes precedence when multiple credentials coexist.
-     * Without it, auto-detects: Azure SDK → Laravel AI → Null fallback.
+     * Without it, auto-detects: the Azure client → Laravel AI → Null fallback.
      */
     private function resolveDecisionEngine(): string
     {
@@ -67,7 +67,7 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Embedding provider follows the same explicit/auto-detect pattern.
-     * Only Azure SDK supports embeddings directly; others use NullEmbeddingService.
+     * Only the Azure client supports embeddings directly; others use NullEmbeddingService.
      */
     private function resolveEmbeddingService(): string
     {

@@ -96,4 +96,4 @@ app/
 - No multi-tenancy auth in MVP — API assumes authenticated context
 - Vendor availability modeled as simple boolean + hours for MVP
 - Embeddings stored as JSON array; pgvector migration planned for later
-- Laravel AI handles provider routing; Azure SDK for embeddings only
+- Laravel AI handles other providers. Azure uses a dedicated HTTP client for chat and embeddings.

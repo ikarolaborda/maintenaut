@@ -6,21 +6,21 @@ namespace App\Services\Ai;
 
 use App\Contracts\AiDecisionEngine;
 use App\DTOs\TriageResultDTO;
+use App\Enums\AgentAction;
 use App\Models\AgentRun;
 use App\Models\WorkOrder;
-use IkaroLaborda\AzureOpenAI\AzureOpenAI;
 
 class AzureResponsesDecisionEngine implements AiDecisionEngine
 {
+    public function __construct(private readonly AzureOpenAiClient $client) {}
+
     public function triage(WorkOrder $workOrder, ?string $additionalContext = null): TriageResultDTO
     {
         $startTime = microtime(true);
 
-        $client = AzureOpenAI::client();
-
         $prompt = $this->buildPrompt($workOrder, $additionalContext);
 
-        $response = $client->chat()->create([
+        $response = $this->client->chat([
             'messages' => [
                 ['role' => 'system', 'content' => $this->getSystemPrompt()],
                 ['role' => 'user', 'content' => $prompt],
@@ -30,13 +30,17 @@ class AzureResponsesDecisionEngine implements AiDecisionEngine
 
         $latencyMs = (int) ((microtime(true) - $startTime) * 1000);
 
-        $content = $response->toArray()['choices'][0]['message']['content'] ?? '{}';
-        $parsed = json_decode($content, true) ?? [];
+        $content = $response['choices'][0]['message']['content'] ?? '{}';
+        $parsed = is_string($content) ? json_decode($content, true) : null;
+
+        if (! is_string($parsed['action'] ?? null) || ! AgentAction::tryFrom($parsed['action'])) {
+            $parsed = ['action' => AgentAction::Escalate->value, 'reason' => 'Could not parse triage response'];
+        }
 
         AgentRun::query()->create([
             'work_order_id' => $workOrder->id,
-            'action' => $parsed['action'] ?? 'escalate',
-            'reason' => $parsed['reason'] ?? 'Fallback: could not parse response',
+            'action' => $parsed['action'],
+            'reason' => $parsed['reason'] ?? '',
             'issue_type' => $parsed['issue_type'] ?? null,
             'trade' => $parsed['trade'] ?? null,
             'urgency' => $parsed['urgency'] ?? null,
@@ -45,7 +49,7 @@ class AzureResponsesDecisionEngine implements AiDecisionEngine
             'tenant_message' => $parsed['tenant_message'] ?? null,
             'recommended_vendor_id' => $parsed['recommended_vendor_id'] ?? null,
             'escalation_reason' => $parsed['escalation_reason'] ?? null,
-            'raw_response' => $response->toArray(),
+            'raw_response' => $response,
             'latency_ms' => $latencyMs,
         ]);
 

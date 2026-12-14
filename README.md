@@ -68,12 +68,20 @@ app/
 ### AI Integration
 
 - **Laravel AI** owns agent orchestration: agent definitions, tools, structured output, middleware, conversation memory
-- **Azure OpenAI SDK** (`ikarolaborda/azure-openai-sdk-php`) owns direct Azure services: embeddings, deployment-specific config
+- **AzureOpenAiClient** uses the Laravel HTTP client for chat and embeddings with separate deployments.
 
 ### API Endpoints
 
+Login and registration are public. Other routes require Sanctum authentication. See [routes/api.php](routes/api.php) for role restrictions.
+
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| POST | `/api/register`, `/api/login`, `/api/logout` | Manage sessions |
+| GET | `/api/user` | Get the authenticated user |
+| GET | `/api/dashboard/stats` | Get dashboard statistics |
+| GET | `/api/properties`, `/api/properties/{id}` | List or view properties |
+| GET | `/api/vendors`, `/api/vendors/{id}` | List or view vendors |
+| GET | `/api/work-orders` | List work orders |
 | POST | `/api/work-orders` | Submit new maintenance request |
 | GET | `/api/work-orders/{id}` | Get work order details |
 | POST | `/api/work-orders/{id}/tenant-reply` | Tenant replies to clarification |
@@ -91,16 +99,30 @@ Set `AI_PROVIDER` in `.env` to choose the backend when multiple credentials are 
 
 | Value | Decision Engine | Embedding Service |
 |---|---|---|
-| `azure` | Azure OpenAI SDK (ikarolaborda) | Azure Embeddings |
-| `openai` | Laravel AI (Prism) | - |
-| `anthropic` | Laravel AI (Prism) | - |
+| `azure` | Azure chat completions | Azure Embeddings |
+| `openai` | Laravel AI | - |
+| `anthropic` | Laravel AI | - |
 | *(not set)* | Auto-detects from credentials | Auto-detects |
+
+### Quick test
+
+Use PHP 8.4 with SQLite and Composer 2. The tests run against an in-memory database and use simulated AI responses. No cloud credentials are required.
+
+```bash
+cp .env.example .env
+composer install
+php artisan key:generate
+php artisan test --compact
+```
 
 ### Setup (Docker)
 
 ```bash
+# Start from a fresh checkout with PHP 8.4 and Composer 2 installed.
 cp .env.example .env
-# Configure your AI provider credentials in .env
+composer install
+php artisan key:generate
+# Optionally configure your AI provider in .env
 
 docker compose up -d
 docker compose exec app php artisan migrate --force
@@ -110,10 +132,12 @@ docker compose exec app php artisan db:seed --force
 ### Setup (Local)
 
 ```bash
-composer install
-npm install
 cp .env.example .env
+composer install
+npm ci
+npm run build
 php artisan key:generate
+# Set DB_HOST and REDIS_HOST to your local services and configure credentials.
 php artisan migrate
 ```
 
@@ -126,16 +150,6 @@ AZURE_OPENAI_API_KEY=your-key
 AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com
 AZURE_OPENAI_MODEL_DEPLOYMENT=gpt-4o
 AZURE_OPENAI_EMBEDDING_DEPLOYMENT=text-embedding-ada-002
-```
-
-### Running Tests
-
-```bash
-# Docker
-docker compose exec app php artisan test --compact
-
-# Local
-php artisan test --compact
 ```
 
 ### Key Design Principles

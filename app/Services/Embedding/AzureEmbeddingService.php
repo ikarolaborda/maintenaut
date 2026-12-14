@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Embedding;
 
 use App\Contracts\EmbeddingService;
-use IkaroLaborda\AzureOpenAI\AzureOpenAI;
+use App\Services\Ai\AzureOpenAiClient;
 
 class AzureEmbeddingService implements EmbeddingService
 {
@@ -13,16 +13,11 @@ class AzureEmbeddingService implements EmbeddingService
 
     private const DEFAULT_DIMENSIONS = 1536;
 
+    public function __construct(private readonly AzureOpenAiClient $client) {}
+
     public function generateEmbedding(string $text): array
     {
-        $client = AzureOpenAI::client(deployment: $this->getModel());
-
-        $response = $client->embeddings()->create([
-            'input' => $text,
-            'model' => $this->getModel(),
-        ]);
-
-        return $response->toArray()['data'][0]['embedding'] ?? [];
+        return $this->client->embed($this->getModel(), $text);
     }
 
     public function getModel(): string
